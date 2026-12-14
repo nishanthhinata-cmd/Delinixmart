@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>DELINIXMART Admin Panel</title>
 <link rel="stylesheet" href="style.css">
+<style>
+.hidden { display: none !important; }
+</style>
 </head>
 <body>
 
@@ -16,7 +19,7 @@
   </nav>
 </header>
 
-<section id="loginSection" class="page">
+<section id="loginSection">
   <div class="box">
     <h2>Admin Login</h2>
     <input type="password" id="adminPassword" placeholder="Enter Admin Password">
@@ -25,7 +28,7 @@
   </div>
 </section>
 
-<section id="adminSection" class="page hidden">
+<section id="adminSection" class="hidden">
   <div class="box">
     <h2>➕ Add Product</h2>
     <input id="productName" placeholder="Product Name">
@@ -51,12 +54,23 @@
 
 <footer>© 2026 DELINIXMART. All Rights Reserved.</footer>
 
-<script src="script.js"></script>
 <script>
 const ADMIN_PASSWORD = "delinix123";
 
-let adminProducts = JSON.parse(localStorage.getItem("products")) || (typeof products !== "undefined" ? products : []);
-let adminOrders = JSON.parse(localStorage.getItem("orders")) || [];
+let adminProducts = [];
+let adminOrders = [];
+
+try {
+  adminProducts = JSON.parse(localStorage.getItem("products")) || [];
+} catch (e) {
+  adminProducts = [];
+}
+
+try {
+  adminOrders = JSON.parse(localStorage.getItem("orders")) || [];
+} catch (e) {
+  adminOrders = [];
+}
 
 function adminLogin() {
   const password = document.getElementById("adminPassword").value.trim();
@@ -96,15 +110,7 @@ function addProduct() {
     return;
   }
 
-  adminProducts.push({
-    name: name,
-    category: category,
-    price: price,
-    quantity: quantity,
-    unit: unit,
-    img: img
-  });
-
+  adminProducts.push({ name, category, price, quantity, unit, img });
   localStorage.setItem("products", JSON.stringify(adminProducts));
   document.getElementById("productMsg").textContent = "Product added successfully.";
 
@@ -160,23 +166,23 @@ function displayAdminOrders() {
   }
 
   adminOrders.forEach((order, index) => {
-    const items = order.items.map(item => `${item.name} - ₹${item.price}`).join("<br>");
+    const items = (order.items || []).map(item => `${item.name} - ₹${item.price}`).join("<br>");
 
     list.innerHTML += `
     <li>
       <b>Order ${index + 1}</b><br>
-      Customer: ${order.customerName}<br>
-      Phone: ${order.customerPhone}<br>
-      Address: ${order.customerAddress}<br>
-      Location: <a href="${order.customerLocation}" target="_blank">View on Map</a><br><br>
+      Customer: ${order.customerName || ""}<br>
+      Phone: ${order.customerPhone || ""}<br>
+      Address: ${order.customerAddress || ""}<br>
+      Location: <a href="${order.customerLocation || "#"}" target="_blank">View on Map</a><br><br>
       ${items}<br><br>
-      Subtotal: ₹${order.subtotal}<br>
-      Delivery Charge: ₹${order.deliveryCharge}<br>
-      Total: ₹${order.total}<br>
-      Payment: ${order.payment}<br>
+      Subtotal: ₹${order.subtotal || 0}<br>
+      Delivery Charge: ₹${order.deliveryCharge || 0}<br>
+      Total: ₹${order.total || 0}<br>
+      Payment: ${order.payment || ""}<br>
       Estimated Delivery Time: ${order.estimatedDeliveryMins || 20} mins<br>
-      Status: <b>${order.status}</b><br>
-      Date: ${order.date}<br><br>
+      Status: <b>${order.status || "Pending"}</b><br>
+      Date: ${order.date || ""}<br><br>
       <button onclick="updateOrderStatus(${index}, 'Accepted')">Accepted</button>
       <button onclick="updateOrderStatus(${index}, 'Delivered')">Delivered</button>
       <button onclick="updateOrderStatus(${index}, 'Cancelled')">Cancelled</button>
