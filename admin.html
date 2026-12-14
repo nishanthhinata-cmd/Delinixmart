@@ -7,6 +7,13 @@
 <link rel="stylesheet" href="style.css">
 <style>
 .hidden { display: none !important; }
+#imagePreview {
+  width: 150px;
+  height: 150px;
+  object-fit: cover;
+  border-radius: 10px;
+  margin-top: 10px;
+}
 </style>
 </head>
 <body>
@@ -15,6 +22,9 @@
   <h1>🔐 DELINIXMART Admin Panel</h1>
   <nav>
     <button onclick="location.href='index.html'">🏠 Website</button>
+    <button onclick="showAdminPage('addProductPage')">➕ Add Product</button>
+    <button onclick="showAdminPage('customerOrdersPage')">📦 Customer Orders</button>
+    <button onclick="showAdminPage('productsPage')">🛍️ Products</button>
     <button onclick="adminLogout()">Logout</button>
   </nav>
 </header>
@@ -29,27 +39,41 @@
 </section>
 
 <section id="adminSection" class="hidden">
-  <div class="box">
-    <h2>➕ Add Product</h2>
-    <input id="productName" placeholder="Product Name">
-    <input id="productCategory" placeholder="Category">
-    <input id="productPrice" type="number" placeholder="Price">
-    <input id="productQuantity" type="number" placeholder="Quantity">
-    <input id="productUnit" placeholder="Unit (kg, g, litre, piece)">
-    <input id="productImage" placeholder="Image URL">
-    <button onclick="addProduct()">Add Product</button>
-    <p id="productMsg"></p>
+
+  <div id="addProductPage">
+    <div class="box">
+      <h2>➕ Add Product</h2>
+      <input id="productName" placeholder="Product Name">
+      <input id="productCategory" placeholder="Category">
+      <input id="productPrice" type="number" placeholder="Price">
+      <input id="productQuantity" type="number" placeholder="Quantity">
+      <input id="productUnit" placeholder="Unit (kg, g, litre, piece)">
+
+      <label><b>Product Image Upload:</b></label>
+      <input type="file" id="productImageFile" accept="image/*" onchange="previewImage(event)">
+      <br>
+      <img id="imagePreview" class="hidden" alt="Product Image Preview">
+      <br><br>
+
+      <button onclick="addProduct()">Add Product</button>
+      <p id="productMsg"></p>
+    </div>
   </div>
 
-  <div class="box">
-    <h2>📦 Customer Orders</h2>
-    <ul id="adminOrders"></ul>
+  <div id="customerOrdersPage" class="hidden">
+    <div class="box">
+      <h2>📦 Customer Orders</h2>
+      <ul id="adminOrders"></ul>
+    </div>
   </div>
 
-  <div class="box">
-    <h2>🛍️ Products</h2>
-    <ul id="adminProducts"></ul>
+  <div id="productsPage" class="hidden">
+    <div class="box">
+      <h2>🛍️ Products</h2>
+      <ul id="adminProducts"></ul>
+    </div>
   </div>
+
 </section>
 
 <footer>© 2026 DELINIXMART. All Rights Reserved.</footer>
@@ -59,6 +83,7 @@ const ADMIN_PASSWORD = "delinix123";
 
 let adminProducts = [];
 let adminOrders = [];
+let selectedProductImage = "";
 
 try {
   adminProducts = JSON.parse(localStorage.getItem("products")) || [];
@@ -86,8 +111,25 @@ function adminLogin() {
 function showAdminPanel() {
   document.getElementById("loginSection").classList.add("hidden");
   document.getElementById("adminSection").classList.remove("hidden");
+  showAdminPage("addProductPage");
   displayAdminProducts();
   displayAdminOrders();
+}
+
+function showAdminPage(pageId) {
+  document.getElementById("addProductPage").classList.add("hidden");
+  document.getElementById("customerOrdersPage").classList.add("hidden");
+  document.getElementById("productsPage").classList.add("hidden");
+  document.getElementById(pageId).classList.remove("hidden");
+
+  if (pageId === "customerOrdersPage") {
+    adminOrders = JSON.parse(localStorage.getItem("orders")) || [];
+    displayAdminOrders();
+  }
+
+  if (pageId === "productsPage") {
+    displayAdminProducts();
+  }
 }
 
 function adminLogout() {
@@ -97,20 +139,48 @@ function adminLogout() {
   document.getElementById("adminPassword").value = "";
 }
 
+function previewImage(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+
+  reader.onload = function(e) {
+    selectedProductImage = e.target.result;
+    const preview = document.getElementById("imagePreview");
+    preview.src = selectedProductImage;
+    preview.classList.remove("hidden");
+  };
+
+  reader.readAsDataURL(file);
+}
+
 function addProduct() {
   const name = document.getElementById("productName").value.trim();
   const category = document.getElementById("productCategory").value.trim();
   const price = Number(document.getElementById("productPrice").value);
   const quantity = document.getElementById("productQuantity").value.trim();
   const unit = document.getElementById("productUnit").value.trim();
-  const img = document.getElementById("productImage").value.trim();
 
-  if (!name || !category || !price || !img) {
-    document.getElementById("productMsg").textContent = "Please fill product name, category, price, and image URL.";
+  if (!name || !category || !price) {
+    document.getElementById("productMsg").textContent = "Please fill product name, category, and price.";
     return;
   }
 
-  adminProducts.push({ name, category, price, quantity, unit, img });
+  if (!selectedProductImage) {
+    document.getElementById("productMsg").textContent = "Please upload product image.";
+    return;
+  }
+
+  adminProducts.push({
+    name: name,
+    category: category,
+    price: price,
+    quantity: quantity,
+    unit: unit,
+    img: selectedProductImage
+  });
+
   localStorage.setItem("products", JSON.stringify(adminProducts));
   document.getElementById("productMsg").textContent = "Product added successfully.";
 
@@ -119,7 +189,9 @@ function addProduct() {
   document.getElementById("productPrice").value = "";
   document.getElementById("productQuantity").value = "";
   document.getElementById("productUnit").value = "";
-  document.getElementById("productImage").value = "";
+  document.getElementById("productImageFile").value = "";
+  document.getElementById("imagePreview").classList.add("hidden");
+  selectedProductImage = "";
 
   displayAdminProducts();
 }
@@ -142,6 +214,7 @@ function displayAdminProducts() {
   adminProducts.forEach((product, index) => {
     list.innerHTML += `
     <li>
+      <img src="${product.img}" style="width:100px;height:100px;object-fit:cover;border-radius:10px;"><br>
       <b>${product.name}</b> ${product.quantity || ""} ${product.unit || ""}<br>
       Category: ${product.category}<br>
       Price: ₹${product.price}<br>
@@ -161,7 +234,7 @@ function displayAdminOrders() {
   list.innerHTML = "";
 
   if (adminOrders.length === 0) {
-    list.innerHTML = "<li>No orders yet.</li>";
+    list.innerHTML = "<li>No customer orders yet.</li>";
     return;
   }
 
