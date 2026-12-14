@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DELINIXMART Admin</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div id="loginPage">
+  <div class="box">
+    <h2>🔐 Admin Login</h2>
+    <p>This page is only for the DELINIXMART owner.</p>
+    <input id="adminPassword" type="password" placeholder="Enter Admin Password">
+    <button onclick="adminLogin()">Login</button>
+    <p id="loginError" style="color:red;"></p>
+  </div>
+</div>
+
+<div id="adminPage" class="hidden">
+  <header>
+    <h1>🔐 DELINIXMART Admin Panel</h1>
+    <nav>
+      <button onclick="showAdminSection('adminCategories')">📂 Categories</button>
+      <button onclick="showAdminSection('adminProducts')">🛍️ Products</button>
+      <button onclick="showAdminSection('adminOrdersSection')">📦 Customer Orders</button>
+    </nav>
+  </header>
+
+  <section id="adminCategories" class="admin-section">
+    <div class="box">
+      <h2>➕ Add New Category</h2>
+      <input id="categoryName" placeholder="Category Name">
+      <button onclick="addCategory()">Add Category</button>
+      <h3>Categories List</h3>
+      <ul id="categoryList"></ul>
+    </div>
+  </section>
+
+  <section id="adminProducts" class="admin-section hidden">
+    <div class="box">
+      <h2 id="productFormTitle">➕ Add New Product</h2>
+
+      <input id="productName" placeholder="Product Real Name">
+      <input id="productPrice" type="number" placeholder="Product Price">
+
+      <h3>Product Quantity</h3>
+      <input id="productQuantity" type="number" step="any" placeholder="Quantity - Example: 1, 500, 5">
+      <select id="productUnit">
+        <option value="kg">kg</option>
+        <option value="g">g</option>
+        <option value="litre">litre</option>
+        <option value="ml">ml</option>
+        <option value="piece">piece</option>
+        <option value="pieces">pieces</option>
+        <option value="pack">pack</option>
+        <option value="dozen">dozen</option>
+      </select>
+
+      <select id="productCategory"></select>
+
+      <h3>Product Image</h3>
+      <input id="productImage" placeholder="Paste Image Link">
+      <p>OR</p>
+      <input id="productImageFile" type="file" accept="image/*" onchange="previewImage(event)">
+      <br><br>
+      <img id="imagePreview" style="width:160px;height:120px;object-fit:cover;border-radius:10px;display:none;">
+      <br><br>
+
+      <button id="saveProductButton" onclick="saveProduct()">Add Product</button>
+      <button onclick="cancelEdit()">Cancel</button>
+
+      <h3>Products List</h3>
+      <ul id="productList"></ul>
+    </div>
+  </section>
+
+  <section id="adminOrdersSection" class="admin-section hidden">
+    <div class="box">
+      <h2>📦 Customer Orders</h2>
+      <ul id="adminOrders"></ul>
+    </div>
+  </section>
+</div>
+
+<script src="admin.js"></script>
+<script>
+function showAdminSection(sectionId) {
+  document.querySelectorAll(".admin-section").forEach(section => {
+    section.classList.add("hidden");
+  });
+  document.getElementById(sectionId).classList.remove("hidden");
+
+  if (sectionId === "adminOrdersSection") {
+    displayOrdersAdmin();
+  }
+}
+</script>
+
+</body>
+</html>

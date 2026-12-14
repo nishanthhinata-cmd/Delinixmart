@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DELINIXMART</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+  <h1>🛍️ DELINIXMART</h1>
+  <nav>
+    <button onclick="showPage('home')">🏠 Menu</button>
+    <button onclick="showPage('profile')">👤 Profile</button>
+    <button onclick="showPage('cart')">🛒 Cart (<span id="cartCount">0</span>)</button>
+    <button onclick="showPage('orders')">📦 My Orders</button>
+  </nav>
+</header>
+
+<section id="home" class="page">
+  <div id="categoryButtons" class="categories"></div>
+  <div id="products" class="products"></div>
+</section>
+
+<section id="profile" class="page hidden">
+  <div class="box">
+    <h2>👤 My Profile</h2>
+    <input id="name" placeholder="Your Name">
+    <input id="email" placeholder="Email Address">
+    <input id="phone" placeholder="Phone Number" oninput="checkOwner()">
+    <textarea id="address" placeholder="Your Address"></textarea>
+    <button onclick="saveProfile()">Save Profile</button>
+    <button onclick="userLogout()">Logout</button>
+    <p id="profileMsg"></p>
+
+    <div id="ownerSection" class="hidden">
+      <hr>
+      <h3>🔐 Owner Access</h3>
+      <button onclick="location.href='admin.html'">Open Admin Panel</button>
+    </div>
+  </div>
+</section>
+
+<section id="cart" class="page hidden">
+  <div class="box">
+    <h2>🛒 Shopping Cart</h2>
+    <ul id="cartItems"></ul>
+
+    <h3>Price Details</h3>
+    <p>Subtotal: ₹<span id="subtotal">0</span></p>
+    <p>Delivery Charge: ₹<span id="deliveryCharge">0</span></p>
+    <h3>Total Payable: ₹<span id="total">0</span></h3>
+    <p><b>Estimated Delivery Time: <span id="deliveryTime">10 mins</span></b></p>
+
+    <h3>Delivery Details</h3>
+    <input id="customerName" placeholder="Your Name">
+    <input id="customerPhone" placeholder="Phone Number">
+    <textarea id="customerAddress" placeholder="Full Address"></textarea>
+    <button type="button" onclick="getLocation()">📍 Get My Location</button>
+    <p id="locationText">Location not selected</p>
+
+    <h3>Payment Method</h3>
+    <label><input type="radio" name="payment" value="Cash on Delivery" checked> Cash on Delivery</label>
+    <br><br>
+    <label><input type="radio" name="payment" value="UPI"> UPI</label>
+    <br><br>
+
+    <button onclick="placeOrder()">Place Order</button>
+  </div>
+</section>
+
+<section id="orders" class="page hidden">
+  <div class="box">
+    <h2>📦 My Orders</h2>
+    <ul id="orderItems"></ul>
+  </div>
+</section>
+
+<footer>© 2026 DELINIXMART. All Rights Reserved.</footer>
+
+<script>
+const OWNER_MOBILE = "8903072008";
+
+function checkOwner() {
+  const phone = document.getElementById("phone").value.trim();
+  const ownerSection = document.getElementById("ownerSection");
+  if (phone === OWNER_MOBILE) {
+    ownerSection.classList.remove("hidden");
+  } else {
+    ownerSection.classList.add("hidden");
+  }
+}
+
+function userLogout() {
+  document.getElementById("name").value = "";
+  document.getElementById("email").value = "";
+  document.getElementById("phone").value = "";
+  document.getElementById("address").value = "";
+  document.getElementById("ownerSection").classList.add("hidden");
+  document.getElementById("profileMsg").textContent = "Logged out successfully.";
+  sessionStorage.removeItem("adminLogin");
+  showPage("home");
+  alert("Logged out successfully.");
+}
+</script>
+
+<script src="script.js"></script>
+
+<script>
+let deliveryChargeAmount = 0;
+
+function getEstimatedDeliveryMins() {
+  return cart.length <= 1 ? 10 : 20;
+}
+
+function displayProducts(list) {
+  const box = document.getElementById("products");
+  box.innerHTML = "";
+
+  list.forEach(product => {
+    const quantityText = product.quantity
+      ? `<p><b>Quantity: ${product.quantity} ${product.unit || ""}</b></p>`
+      : "";
+
+    box.innerHTML += `
+    <div class="card">
+      <img src="${product.img}">
+      <h3>${product.name}</h3>
+      ${quantityText}
+      <p>${product.category}</p>
+      <p class="price">₹${product.price}</p>
+      <button onclick="addToCart('${product.name} ${product.quantity || ""} ${product.unit || ""}', ${product.price})">Add to Cart</button>
+    </div>`;
+  });
+}
+
+function calculateDeliveryCharge(subtotal) {
+  if (subtotal === 0) return 0;
+  if (subtotal <= 50) return 5;
+  if (subtotal <= 100) return 10;
+  if (subtotal <= 150) return 20;
+  if (subtotal <= 200) return 30;
+  return 40;
+}
+
+function updateCart() {
+  const list = document.getElementById("cartItems");
+  list.innerHTML = "";
+
+  let subtotal = 0;
+
+  cart.forEach(item => {
+    subtotal += item.price;
+    list.innerHTML += `<li>${item.name} - ₹${item.price}</li>`;
+  });
+
+  deliveryChargeAmount = calculateDeliveryCharge(subtotal);
+
+  document.getElementById("subtotal").textContent = subtotal;
+  document.getElementById("deliveryCharge").textContent = deliveryChargeAmount;
+  document.getElementById("total").textContent = subtotal + deliveryChargeAmount;
+  document.getElementById("cartCount").textContent = cart.length;
+  document.getElementById("deliveryTime").textContent = getEstimatedDeliveryMins() + " mins";
+}
+
+function getLocation() {
+  navigator.geolocation.getCurrentPosition(function(position) {
+    const lat = position.coords.latitude;
+    const lng = position.coords.longitude;
+
+    customerLocation = `https://www.google.com/maps?q=${lat},${lng}`;
+
+    document.getElementById("locationText").innerHTML =
+      `📍 Location selected: <a href="${customerLocation}" target="_blank">View on Map</a>`;
+  }, function() {
+    alert("Please allow location permission.");
+  });
+}
+
+function displayOrders() {
+  const list = document.getElementById("orderItems");
+  list.innerHTML = "";
+
+  orders.forEach((order, index) => {
+    list.innerHTML += `
+    <li>
+      Order ${index + 1} - ₹${order.total}<br>
+      Payment: ${order.payment}<br>
+      Status: ${order.status}<br>
+      Estimated Delivery Time: ${order.estimatedDeliveryMins || 20} mins<br>
+      Date: ${order.date}
+    </li>`;
+  });
+}
+
+function placeOrder() {
+  if (cart.length === 0) return alert("Your cart is empty.");
+
+  const name = document.getElementById("customerName").value.trim();
+  const phone = document.getElementById("customerPhone").value.trim();
+  const address = document.getElementById("customerAddress").value.trim();
+
+  if (!name || !phone || !address) {
+    return alert("Please enter your name, phone number, and address.");
+  }
+
+  if (!customerLocation) {
+    return alert("Please select your location.");
+  }
+
+  const payment = document.querySelector('input[name="payment"]:checked').value;
+  const subtotal = cart.reduce((sum, item) => sum + item.price, 0);
+  deliveryChargeAmount = calculateDeliveryCharge(subtotal);
+  const totalAmount = subtotal + deliveryChargeAmount;
+  const estimatedMins = getEstimatedDeliveryMins();
+
+  orders.push({
+    id: Date.now(),
+    customerName: name,
+    customerPhone: phone,
+    customerAddress: address,
+    customerLocation: customerLocation,
+    items: cart,
+    subtotal: subtotal,
+    deliveryCharge: deliveryChargeAmount,
+    estimatedDeliveryMins: estimatedMins,
+    total: totalAmount,
+    payment: payment,
+    status: "Pending",
+    date: new Date().toLocaleString()
+  });
+
+  localStorage.setItem("orders", JSON.stringify(orders));
+
+  cart = [];
+  customerLocation = "";
+  deliveryChargeAmount = 0;
+  document.getElementById("locationText").textContent = "Location not selected";
+
+  updateCart();
+  displayOrders();
+  alert("Order placed successfully. Estimated delivery time: " + estimatedMins + " mins. Total payable: ₹" + totalAmount);
+  showPage("orders");
+}
+
+displayProducts(products);
+updateCart();
+displayOrders();
+</script>
+
+</body>
+</html>
