@@ -3,98 +3,189 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>DELINIXMART Admin</title>
+<title>DELINIXMART Admin Panel</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 
-<div id="loginPage">
+<header>
+  <h1>🔐 DELINIXMART Admin Panel</h1>
+  <nav>
+    <button onclick="location.href='index.html'">🏠 Website</button>
+    <button onclick="adminLogout()">Logout</button>
+  </nav>
+</header>
+
+<section id="loginSection" class="page">
   <div class="box">
-    <h2>🔐 Admin Login</h2>
-    <p>This page is only for the DELINIXMART owner.</p>
-    <input id="adminPassword" type="password" placeholder="Enter Admin Password">
+    <h2>Admin Login</h2>
+    <input type="password" id="adminPassword" placeholder="Enter Admin Password">
     <button onclick="adminLogin()">Login</button>
-    <p id="loginError" style="color:red;"></p>
+    <p id="loginMsg"></p>
   </div>
-</div>
+</section>
 
-<div id="adminPage" class="hidden">
-  <header>
-    <h1>🔐 DELINIXMART Admin Panel</h1>
-    <nav>
-      <button onclick="showAdminSection('adminCategories')">📂 Categories</button>
-      <button onclick="showAdminSection('adminProducts')">🛍️ Products</button>
-      <button onclick="showAdminSection('adminOrdersSection')">📦 Customer Orders</button>
-    </nav>
-  </header>
+<section id="adminSection" class="page hidden">
+  <div class="box">
+    <h2>➕ Add Product</h2>
+    <input id="productName" placeholder="Product Name">
+    <input id="productCategory" placeholder="Category">
+    <input id="productPrice" type="number" placeholder="Price">
+    <input id="productQuantity" type="number" placeholder="Quantity">
+    <input id="productUnit" placeholder="Unit (kg, g, litre, piece)">
+    <input id="productImage" placeholder="Image URL">
+    <button onclick="addProduct()">Add Product</button>
+    <p id="productMsg"></p>
+  </div>
 
-  <section id="adminCategories" class="admin-section">
-    <div class="box">
-      <h2>➕ Add New Category</h2>
-      <input id="categoryName" placeholder="Category Name">
-      <button onclick="addCategory()">Add Category</button>
-      <h3>Categories List</h3>
-      <ul id="categoryList"></ul>
-    </div>
-  </section>
+  <div class="box">
+    <h2>📦 Customer Orders</h2>
+    <ul id="adminOrders"></ul>
+  </div>
 
-  <section id="adminProducts" class="admin-section hidden">
-    <div class="box">
-      <h2 id="productFormTitle">➕ Add New Product</h2>
+  <div class="box">
+    <h2>🛍️ Products</h2>
+    <ul id="adminProducts"></ul>
+  </div>
+</section>
 
-      <input id="productName" placeholder="Product Real Name">
-      <input id="productPrice" type="number" placeholder="Product Price">
+<footer>© 2026 DELINIXMART. All Rights Reserved.</footer>
 
-      <h3>Product Quantity</h3>
-      <input id="productQuantity" type="number" step="any" placeholder="Quantity - Example: 1, 500, 5">
-      <select id="productUnit">
-        <option value="kg">kg</option>
-        <option value="g">g</option>
-        <option value="litre">litre</option>
-        <option value="ml">ml</option>
-        <option value="piece">piece</option>
-        <option value="pieces">pieces</option>
-        <option value="pack">pack</option>
-        <option value="dozen">dozen</option>
-      </select>
-
-      <select id="productCategory"></select>
-
-      <h3>Product Image</h3>
-      <input id="productImage" placeholder="Paste Image Link">
-      <p>OR</p>
-      <input id="productImageFile" type="file" accept="image/*" onchange="previewImage(event)">
-      <br><br>
-      <img id="imagePreview" style="width:160px;height:120px;object-fit:cover;border-radius:10px;display:none;">
-      <br><br>
-
-      <button id="saveProductButton" onclick="saveProduct()">Add Product</button>
-      <button onclick="cancelEdit()">Cancel</button>
-
-      <h3>Products List</h3>
-      <ul id="productList"></ul>
-    </div>
-  </section>
-
-  <section id="adminOrdersSection" class="admin-section hidden">
-    <div class="box">
-      <h2>📦 Customer Orders</h2>
-      <ul id="adminOrders"></ul>
-    </div>
-  </section>
-</div>
-
-<script src="admin.js"></script>
+<script src="script.js"></script>
 <script>
-function showAdminSection(sectionId) {
-  document.querySelectorAll(".admin-section").forEach(section => {
-    section.classList.add("hidden");
-  });
-  document.getElementById(sectionId).classList.remove("hidden");
+const ADMIN_PASSWORD = "delinix123";
 
-  if (sectionId === "adminOrdersSection") {
-    displayOrdersAdmin();
+let adminProducts = JSON.parse(localStorage.getItem("products")) || (typeof products !== "undefined" ? products : []);
+let adminOrders = JSON.parse(localStorage.getItem("orders")) || [];
+
+function adminLogin() {
+  const password = document.getElementById("adminPassword").value.trim();
+
+  if (password === ADMIN_PASSWORD) {
+    sessionStorage.setItem("adminLogin", "true");
+    showAdminPanel();
+  } else {
+    document.getElementById("loginMsg").textContent = "Wrong password. Try again.";
   }
+}
+
+function showAdminPanel() {
+  document.getElementById("loginSection").classList.add("hidden");
+  document.getElementById("adminSection").classList.remove("hidden");
+  displayAdminProducts();
+  displayAdminOrders();
+}
+
+function adminLogout() {
+  sessionStorage.removeItem("adminLogin");
+  document.getElementById("adminSection").classList.add("hidden");
+  document.getElementById("loginSection").classList.remove("hidden");
+  document.getElementById("adminPassword").value = "";
+}
+
+function addProduct() {
+  const name = document.getElementById("productName").value.trim();
+  const category = document.getElementById("productCategory").value.trim();
+  const price = Number(document.getElementById("productPrice").value);
+  const quantity = document.getElementById("productQuantity").value.trim();
+  const unit = document.getElementById("productUnit").value.trim();
+  const img = document.getElementById("productImage").value.trim();
+
+  if (!name || !category || !price || !img) {
+    document.getElementById("productMsg").textContent = "Please fill product name, category, price, and image URL.";
+    return;
+  }
+
+  adminProducts.push({
+    name: name,
+    category: category,
+    price: price,
+    quantity: quantity,
+    unit: unit,
+    img: img
+  });
+
+  localStorage.setItem("products", JSON.stringify(adminProducts));
+  document.getElementById("productMsg").textContent = "Product added successfully.";
+
+  document.getElementById("productName").value = "";
+  document.getElementById("productCategory").value = "";
+  document.getElementById("productPrice").value = "";
+  document.getElementById("productQuantity").value = "";
+  document.getElementById("productUnit").value = "";
+  document.getElementById("productImage").value = "";
+
+  displayAdminProducts();
+}
+
+function deleteProduct(index) {
+  adminProducts.splice(index, 1);
+  localStorage.setItem("products", JSON.stringify(adminProducts));
+  displayAdminProducts();
+}
+
+function displayAdminProducts() {
+  const list = document.getElementById("adminProducts");
+  list.innerHTML = "";
+
+  if (adminProducts.length === 0) {
+    list.innerHTML = "<li>No products available.</li>";
+    return;
+  }
+
+  adminProducts.forEach((product, index) => {
+    list.innerHTML += `
+    <li>
+      <b>${product.name}</b> ${product.quantity || ""} ${product.unit || ""}<br>
+      Category: ${product.category}<br>
+      Price: ₹${product.price}<br>
+      <button onclick="deleteProduct(${index})">Delete</button>
+    </li>`;
+  });
+}
+
+function updateOrderStatus(index, status) {
+  adminOrders[index].status = status;
+  localStorage.setItem("orders", JSON.stringify(adminOrders));
+  displayAdminOrders();
+}
+
+function displayAdminOrders() {
+  const list = document.getElementById("adminOrders");
+  list.innerHTML = "";
+
+  if (adminOrders.length === 0) {
+    list.innerHTML = "<li>No orders yet.</li>";
+    return;
+  }
+
+  adminOrders.forEach((order, index) => {
+    const items = order.items.map(item => `${item.name} - ₹${item.price}`).join("<br>");
+
+    list.innerHTML += `
+    <li>
+      <b>Order ${index + 1}</b><br>
+      Customer: ${order.customerName}<br>
+      Phone: ${order.customerPhone}<br>
+      Address: ${order.customerAddress}<br>
+      Location: <a href="${order.customerLocation}" target="_blank">View on Map</a><br><br>
+      ${items}<br><br>
+      Subtotal: ₹${order.subtotal}<br>
+      Delivery Charge: ₹${order.deliveryCharge}<br>
+      Total: ₹${order.total}<br>
+      Payment: ${order.payment}<br>
+      Estimated Delivery Time: ${order.estimatedDeliveryMins || 20} mins<br>
+      Status: <b>${order.status}</b><br>
+      Date: ${order.date}<br><br>
+      <button onclick="updateOrderStatus(${index}, 'Accepted')">Accepted</button>
+      <button onclick="updateOrderStatus(${index}, 'Delivered')">Delivered</button>
+      <button onclick="updateOrderStatus(${index}, 'Cancelled')">Cancelled</button>
+    </li>`;
+  });
+}
+
+if (sessionStorage.getItem("adminLogin") === "true") {
+  showAdminPanel();
 }
 </script>
 
