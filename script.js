@@ -1,11 +1,14 @@
 const firebaseConfig = {
-  apiKey: "YOUR_API_KEY",
-  authDomain: "YOUR_AUTH_DOMAIN",
-  projectId: "YOUR_PROJECT_ID",
-  storageBucket: "YOUR_STORAGE_BUCKET",
-  messagingSenderId: "YOUR_SENDER_ID",
-  appId: "YOUR_APP_ID"
+  apiKey: "AIzaSyCxyjTmMigJTkvC4pkarA_Moszfm55SrnM",
+  authDomain: "delinixmart.firebaseapp.com",
+  projectId: "delinixmart",
+  storageBucket: "delinixmart.firebasestorage.app",
+  messagingSenderId: "830594086062",
+  appId: "1:830594086062:web:1c1586be6be6597ff3a93f"
 };
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
 
 firebase.initializeApp(firebaseConfig);
 const db = firebase.firestore();
