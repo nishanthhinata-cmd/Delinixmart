@@ -1,8 +1,22 @@
-let categories = JSON.parse(localStorage.getItem("delinix_categories_v3")) || [
-  "Rice & Grains","Vegetables","Fruits","Dairy & Eggs","Snacks","Drinks","Cooking Essentials"
-];
+const firebaseConfig = {
+  apiKey: "YOUR_API_KEY",
+  authDomain: "YOUR_AUTH_DOMAIN",
+  projectId: "YOUR_PROJECT_ID",
+  storageBucket: "YOUR_STORAGE_BUCKET",
+  messagingSenderId: "YOUR_SENDER_ID",
+  appId: "YOUR_APP_ID"
+};
 
-let products = JSON.parse(localStorage.getItem("delinix_products_v3")) || [
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+
+let categories = ["Rice & Grains","Vegetables","Fruits","Dairy & Eggs","Snacks","Drinks","Cooking Essentials"];
+let products = [];
+let cart = [];
+let orders = [];
+let customerLocation = "";
+
+const defaultProducts = [
   {name:"Coriander Leaves",price:10,category:"Vegetables",img:"https://via.placeholder.com/300x200?text=Coriander"},
   {name:"Curry Leaves",price:10,category:"Vegetables",img:"https://via.placeholder.com/300x200?text=Curry+Leaves"},
   {name:"Banana - 1 Piece",price:10,category:"Fruits",img:"https://via.placeholder.com/300x200?text=Banana"},
@@ -43,10 +57,6 @@ let products = JSON.parse(localStorage.getItem("delinix_products_v3")) || [
   {name:"Tea Powder - 250g",price:130,category:"Drinks",img:"https://via.placeholder.com/300x200?text=Tea"},
   {name:"Coffee Powder - 200g",price:180,category:"Drinks",img:"https://via.placeholder.com/300x200?text=Coffee"}
 ];
-
-let cart = [];
-let orders = JSON.parse(localStorage.getItem("orders")) || [];
-let customerLocation = "";
 
 function showPage(page){
   document.querySelectorAll(".page").forEach(p => p.classList.add("hidden"));
@@ -108,38 +118,38 @@ function getLocation(){
   });
 }
 
-function placeOrder(){
+async function placeOrder(){
   if(cart.length === 0) return alert("Your cart is empty.");
 
   const name = document.getElementById("customerName").value.trim();
   const phone = document.getElementById("customerPhone").value.trim();
   const address = document.getElementById("customerAddress").value.trim();
-
   if(!name || !phone || !address) return alert("Please enter your name, phone number, and address.");
 
   const payment = document.querySelector('input[name="payment"]:checked').value;
   const totalAmount = cart.reduce((sum, item) => sum + item.price, 0);
 
-  orders.push({
-    id: Date.now(),
-    customerName: name,
-    customerPhone: phone,
-    customerAddress: address,
-    customerLocation: customerLocation,
-    items: cart,
-    total: totalAmount,
-    payment: payment,
-    status: "Pending",
-    date: new Date().toLocaleString()
-  });
-
-  localStorage.setItem("orders", JSON.stringify(orders));
-  cart = [];
-  customerLocation = "";
-  updateCart();
-  displayOrders();
-  alert("Order placed successfully. Payment method: " + payment);
-  showPage("orders");
+  try {
+    await db.collection("orders").add({
+      customerName: name,
+      customerPhone: phone,
+      customerAddress: address,
+      customerLocation: customerLocation,
+      items: cart,
+      total: totalAmount,
+      payment: payment,
+      status: "Pending",
+      date: new Date().toLocaleString(),
+      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    cart = [];
+    customerLocation = "";
+    updateCart();
+    alert("Order placed successfully. Payment method: " + payment);
+    showPage("orders");
+  } catch(e) {
+    alert("Order failed: " + e.message);
+  }
 }
 
 function displayOrders(){
@@ -155,7 +165,27 @@ function saveProfile(){
   document.getElementById("profileMsg").textContent = "Profile saved successfully. Welcome " + name;
 }
 
+async function loadProducts(){
+  const snap = await db.collection("products").get();
+  if(snap.empty){
+    const batch = db.batch();
+    defaultProducts.forEach(p => batch.set(db.collection("products").doc(), p));
+    await batch.commit();
+    products = defaultProducts;
+  } else {
+    products = snap.docs.map(d => ({id:d.id, ...d.data()}));
+  }
+  displayProducts(products);
+}
+
+function loadOrders(){
+  db.collection("orders").orderBy("createdAt","desc").onSnapshot(snap => {
+    orders = snap.docs.map(d => ({id:d.id, ...d.data()}));
+    displayOrders();
+  });
+}
+
 showPage("home");
 displayCategories();
-displayProducts(products);
-displayOrders();
+loadProducts();
+loadOrders();
