@@ -233,7 +233,10 @@ function placeOrder() {
     date: new Date().toLocaleString()
   });
 
-  localStorage.setItem("orders", JSON.stringify(orders));
+  db.collection("orders").add({
+  ...orders[orders.length - 1],
+  createdAt: firebase.firestore.FieldValue.serverTimestamp()
+}).catch(e => alert("Order save failed: " + e.message));
 
   cart = [];
   customerLocation = "";
