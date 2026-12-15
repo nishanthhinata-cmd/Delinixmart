@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>DELINIXMART</title>
 <link rel="stylesheet" href="style.css">
+<style>
+#searchBar { width:92%; max-width:500px; display:block; margin:15px auto; padding:12px; font-size:16px; border-radius:25px; border:1px solid #ccc; }
+</style>
 </head>
 <body>
 
@@ -19,6 +22,7 @@
 </header>
 
 <section id="home" class="page">
+  <input type="text" id="searchBar" placeholder="🔍 Search products..." oninput="searchProducts()">
   <div id="categoryButtons" class="categories"></div>
   <div id="products" class="products"></div>
 </section>
@@ -112,13 +116,22 @@ function userLogout() {
 <script>
 let deliveryChargeAmount = 0;
 
+function searchProducts() {
+  const query = document.getElementById("searchBar").value.toLowerCase().trim();
+  const filtered = products.filter(p =>
+    p.name.toLowerCase().includes(query) ||
+    (p.category || "").toLowerCase().includes(query)
+  );
+  displayProducts(filtered);
+}
+
 function getEstimatedDeliveryMins() {
   return cart.length <= 1 ? 10 : 20;
 }
 
 function displayProducts(list) {
   const box = document.getElementById("products");
-  box.innerHTML = "";
+  box.innerHTML = list.length ? "" : "<p>No products found.</p>";
 
   list.forEach(product => {
     const quantityText = product.quantity
