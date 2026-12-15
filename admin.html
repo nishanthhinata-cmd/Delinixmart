@@ -78,28 +78,29 @@
 
 <footer>© 2026 DELINIXMART. All Rights Reserved.</footer>
 
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
+const firebaseConfig = {
+  apiKey: "AIzaSyCxyjTmMigJTkvC4pkarA_Moszfm55SrnM",
+  authDomain: "delinixmart.firebaseapp.com",
+  projectId: "delinixmart",
+  storageBucket: "delinixmart.firebasestorage.app",
+  messagingSenderId: "830594086062",
+  appId: "1:830594086062:web:1c1586be6be6597ff3a93f"
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+
 const ADMIN_PASSWORD = "delinix123";
 
 let adminProducts = [];
 let adminOrders = [];
 let selectedProductImage = "";
 
-try {
-  adminProducts = JSON.parse(localStorage.getItem("products")) || [];
-} catch (e) {
-  adminProducts = [];
-}
-
-try {
-  adminOrders = JSON.parse(localStorage.getItem("orders")) || [];
-} catch (e) {
-  adminOrders = [];
-}
-
 function adminLogin() {
   const password = document.getElementById("adminPassword").value.trim();
-
   if (password === ADMIN_PASSWORD) {
     sessionStorage.setItem("adminLogin", "true");
     showAdminPanel();
@@ -112,8 +113,8 @@ function showAdminPanel() {
   document.getElementById("loginSection").classList.add("hidden");
   document.getElementById("adminSection").classList.remove("hidden");
   showAdminPage("addProductPage");
-  displayAdminProducts();
-  displayAdminOrders();
+  loadAdminProducts();
+  loadAdminOrders();
 }
 
 function showAdminPage(pageId) {
@@ -121,15 +122,6 @@ function showAdminPage(pageId) {
   document.getElementById("customerOrdersPage").classList.add("hidden");
   document.getElementById("productsPage").classList.add("hidden");
   document.getElementById(pageId).classList.remove("hidden");
-
-  if (pageId === "customerOrdersPage") {
-    adminOrders = JSON.parse(localStorage.getItem("orders")) || [];
-    displayAdminOrders();
-  }
-
-  if (pageId === "productsPage") {
-    displayAdminProducts();
-  }
 }
 
 function adminLogout() {
@@ -142,20 +134,26 @@ function adminLogout() {
 function previewImage(event) {
   const file = event.target.files[0];
   if (!file) return;
-
   const reader = new FileReader();
-
   reader.onload = function(e) {
-    selectedProductImage = e.target.result;
-    const preview = document.getElementById("imagePreview");
-    preview.src = selectedProductImage;
-    preview.classList.remove("hidden");
+    const img = new Image();
+    img.onload = function() {
+      const canvas = document.createElement("canvas");
+      const scale = Math.min(600 / img.width, 600 / img.height, 1);
+      canvas.width = img.width * scale;
+      canvas.height = img.height * scale;
+      canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+      selectedProductImage = canvas.toDataURL("image/jpeg", 0.7);
+      const preview = document.getElementById("imagePreview");
+      preview.src = selectedProductImage;
+      preview.classList.remove("hidden");
+    };
+    img.src = e.target.result;
   };
-
   reader.readAsDataURL(file);
 }
 
-function addProduct() {
+async function addProduct() {
   const name = document.getElementById("productName").value.trim();
   const category = document.getElementById("productCategory").value.trim();
   const price = Number(document.getElementById("productPrice").value);
@@ -166,81 +164,86 @@ function addProduct() {
     document.getElementById("productMsg").textContent = "Please fill product name, category, and price.";
     return;
   }
-
   if (!selectedProductImage) {
     document.getElementById("productMsg").textContent = "Please upload product image.";
     return;
   }
 
-  adminProducts.push({
-    name: name,
-    category: category,
-    price: price,
-    quantity: quantity,
-    unit: unit,
-    img: selectedProductImage
-  });
-
-  localStorage.setItem("products", JSON.stringify(adminProducts));
-  document.getElementById("productMsg").textContent = "Product added successfully.";
-
-  document.getElementById("productName").value = "";
-  document.getElementById("productCategory").value = "";
-  document.getElementById("productPrice").value = "";
-  document.getElementById("productQuantity").value = "";
-  document.getElementById("productUnit").value = "";
-  document.getElementById("productImageFile").value = "";
-  document.getElementById("imagePreview").classList.add("hidden");
-  selectedProductImage = "";
-
-  displayAdminProducts();
+  try {
+    await db.collection("products").add({
+      name: name,
+      category: category,
+      price: price,
+      quantity: quantity,
+      unit: unit,
+      img: selectedProductImage,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    document.getElementById("productMsg").textContent = "Product added successfully.";
+    document.getElementById("productName").value = "";
+    document.getElementById("productCategory").value = "";
+    document.getElementById("productPrice").value = "";
+    document.getElementById("productQuantity").value = "";
+    document.getElementById("productUnit").value = "";
+    document.getElementById("productImageFile").value = "";
+    document.getElementById("imagePreview").classList.add("hidden");
+    selectedProductImage = "";
+  } catch (e) {
+    document.getElementById("productMsg").textContent = "Failed: " + e.message;
+  }
 }
 
-function deleteProduct(index) {
-  adminProducts.splice(index, 1);
-  localStorage.setItem("products", JSON.stringify(adminProducts));
-  displayAdminProducts();
+async function deleteProduct(id) {
+  if (!confirm("Delete this product?")) return;
+  await db.collection("products").doc(id).delete();
+}
+
+function loadAdminProducts() {
+  db.collection("products").onSnapshot(snap => {
+    adminProducts = snap.docs.map(d => ({id: d.id, ...d.data()}));
+    displayAdminProducts();
+  });
 }
 
 function displayAdminProducts() {
   const list = document.getElementById("adminProducts");
   list.innerHTML = "";
-
   if (adminProducts.length === 0) {
     list.innerHTML = "<li>No products available.</li>";
     return;
   }
-
-  adminProducts.forEach((product, index) => {
+  adminProducts.forEach(product => {
     list.innerHTML += `
     <li>
       <img src="${product.img}" style="width:100px;height:100px;object-fit:cover;border-radius:10px;"><br>
       <b>${product.name}</b> ${product.quantity || ""} ${product.unit || ""}<br>
       Category: ${product.category}<br>
       Price: ₹${product.price}<br>
-      <button onclick="deleteProduct(${index})">Delete</button>
+      <button onclick="deleteProduct('${product.id}')">Delete</button>
     </li>`;
   });
 }
 
-function updateOrderStatus(index, status) {
-  adminOrders[index].status = status;
-  localStorage.setItem("orders", JSON.stringify(adminOrders));
-  displayAdminOrders();
+async function updateOrderStatus(id, status) {
+  await db.collection("orders").doc(id).update({status: status});
+}
+
+function loadAdminOrders() {
+  db.collection("orders").orderBy("createdAt", "desc").onSnapshot(snap => {
+    adminOrders = snap.docs.map(d => ({id: d.id, ...d.data()}));
+    displayAdminOrders();
+  });
 }
 
 function displayAdminOrders() {
   const list = document.getElementById("adminOrders");
   list.innerHTML = "";
-
   if (adminOrders.length === 0) {
     list.innerHTML = "<li>No customer orders yet.</li>";
     return;
   }
-
   adminOrders.forEach((order, index) => {
     const items = (order.items || []).map(item => `${item.name} - ₹${item.price}`).join("<br>");
-
     list.innerHTML += `
     <li>
       <b>Order ${index + 1}</b><br>
@@ -256,9 +259,9 @@ function displayAdminOrders() {
       Estimated Delivery Time: ${order.estimatedDeliveryMins || 20} mins<br>
       Status: <b>${order.status || "Pending"}</b><br>
       Date: ${order.date || ""}<br><br>
-      <button onclick="updateOrderStatus(${index}, 'Accepted')">Accepted</button>
-      <button onclick="updateOrderStatus(${index}, 'Delivered')">Delivered</button>
-      <button onclick="updateOrderStatus(${index}, 'Cancelled')">Cancelled</button>
+      <button onclick="updateOrderStatus('${order.id}', 'Accepted')">Accepted</button>
+      <button onclick="updateOrderStatus('${order.id}', 'Delivered')">Delivered</button>
+      <button onclick="updateOrderStatus('${order.id}', 'Cancelled')">Cancelled</button>
     </li>`;
   });
 }
