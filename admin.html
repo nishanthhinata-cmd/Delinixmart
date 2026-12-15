@@ -7,13 +7,7 @@
 <link rel="stylesheet" href="style.css">
 <style>
 .hidden { display: none !important; }
-#imagePreview {
-  width: 150px;
-  height: 150px;
-  object-fit: cover;
-  border-radius: 10px;
-  margin-top: 10px;
-}
+#imagePreview { width:150px; height:150px; object-fit:cover; border-radius:10px; margin-top:10px; }
 </style>
 </head>
 <body>
@@ -32,14 +26,14 @@
 <section id="loginSection">
   <div class="box">
     <h2>Admin Login</h2>
-    <input type="password" id="adminPassword" placeholder="Enter Admin Password">
+    <input type="email" id="adminEmail" placeholder="Admin Email">
+    <input type="password" id="adminPassword" placeholder="Admin Password">
     <button onclick="adminLogin()">Login</button>
     <p id="loginMsg"></p>
   </div>
 </section>
 
 <section id="adminSection" class="hidden">
-
   <div id="addProductPage">
     <div class="box">
       <h2>➕ Add Product</h2>
@@ -48,37 +42,27 @@
       <input id="productPrice" type="number" placeholder="Price">
       <input id="productQuantity" type="number" placeholder="Quantity">
       <input id="productUnit" placeholder="Unit (kg, g, litre, piece)">
-
       <label><b>Product Image Upload:</b></label>
       <input type="file" id="productImageFile" accept="image/*" onchange="previewImage(event)">
-      <br>
-      <img id="imagePreview" class="hidden" alt="Product Image Preview">
-      <br><br>
-
+      <br><img id="imagePreview" class="hidden" alt="Product Image Preview"><br><br>
       <button onclick="addProduct()">Add Product</button>
       <p id="productMsg"></p>
     </div>
   </div>
 
   <div id="customerOrdersPage" class="hidden">
-    <div class="box">
-      <h2>📦 Customer Orders</h2>
-      <ul id="adminOrders"></ul>
-    </div>
+    <div class="box"><h2>📦 Customer Orders</h2><ul id="adminOrders"></ul></div>
   </div>
 
   <div id="productsPage" class="hidden">
-    <div class="box">
-      <h2>🛍️ Products</h2>
-      <ul id="adminProducts"></ul>
-    </div>
+    <div class="box"><h2>🛍️ Products</h2><ul id="adminProducts"></ul></div>
   </div>
-
 </section>
 
 <footer>© 2026 DELINIXMART. All Rights Reserved.</footer>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script>
 const firebaseConfig = {
@@ -89,23 +73,20 @@ const firebaseConfig = {
   messagingSenderId: "830594086062",
   appId: "1:830594086062:web:1c1586be6be6597ff3a93f"
 };
-
 firebase.initializeApp(firebaseConfig);
 const db = firebase.firestore();
+const auth = firebase.auth();
 
-const ADMIN_PASSWORD = "delinix123";
+let adminProducts = [], adminOrders = [], selectedProductImage = "";
+let productsLoaded = false, ordersLoaded = false;
 
-let adminProducts = [];
-let adminOrders = [];
-let selectedProductImage = "";
-
-function adminLogin() {
-  const password = document.getElementById("adminPassword").value.trim();
-  if (password === ADMIN_PASSWORD) {
-    sessionStorage.setItem("adminLogin", "true");
-    showAdminPanel();
-  } else {
-    document.getElementById("loginMsg").textContent = "Wrong password. Try again.";
+async function adminLogin() {
+  const email = document.getElementById("adminEmail").value.trim();
+  const password = document.getElementById("adminPassword").value;
+  try {
+    await auth.signInWithEmailAndPassword(email, password);
+  } catch (e) {
+    document.getElementById("loginMsg").textContent = "Wrong email or password.";
   }
 }
 
@@ -113,33 +94,31 @@ function showAdminPanel() {
   document.getElementById("loginSection").classList.add("hidden");
   document.getElementById("adminSection").classList.remove("hidden");
   showAdminPage("addProductPage");
-  loadAdminProducts();
-  loadAdminOrders();
+  if (!productsLoaded) { loadAdminProducts(); productsLoaded = true; }
+  if (!ordersLoaded) { loadAdminOrders(); ordersLoaded = true; }
 }
 
 function showAdminPage(pageId) {
-  document.getElementById("addProductPage").classList.add("hidden");
-  document.getElementById("customerOrdersPage").classList.add("hidden");
-  document.getElementById("productsPage").classList.add("hidden");
+  ["addProductPage","customerOrdersPage","productsPage"].forEach(id =>
+    document.getElementById(id).classList.add("hidden"));
   document.getElementById(pageId).classList.remove("hidden");
 }
 
-function adminLogout() {
-  sessionStorage.removeItem("adminLogin");
-  document.getElementById("adminSection").classList.add("hidden");
-  document.getElementById("loginSection").classList.remove("hidden");
-  document.getElementById("adminPassword").value = "";
-}
+async function adminLogout() { await auth.signOut(); location.reload(); }
+
+auth.onAuthStateChanged(user => {
+  if (user) showAdminPanel();
+});
 
 function previewImage(event) {
   const file = event.target.files[0];
   if (!file) return;
   const reader = new FileReader();
-  reader.onload = function(e) {
+  reader.onload = e => {
     const img = new Image();
-    img.onload = function() {
+    img.onload = () => {
       const canvas = document.createElement("canvas");
-      const scale = Math.min(600 / img.width, 600 / img.height, 1);
+      const scale = Math.min(600/img.width, 600/img.height, 1);
       canvas.width = img.width * scale;
       canvas.height = img.height * scale;
       canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
@@ -159,33 +138,21 @@ async function addProduct() {
   const price = Number(document.getElementById("productPrice").value);
   const quantity = document.getElementById("productQuantity").value.trim();
   const unit = document.getElementById("productUnit").value.trim();
-
   if (!name || !category || !price) {
-    document.getElementById("productMsg").textContent = "Please fill product name, category, and price.";
-    return;
+    document.getElementById("productMsg").textContent = "Please fill product name, category, and price."; return;
   }
   if (!selectedProductImage) {
-    document.getElementById("productMsg").textContent = "Please upload product image.";
-    return;
+    document.getElementById("productMsg").textContent = "Please upload product image."; return;
   }
-
   try {
     await db.collection("products").add({
-      name: name,
-      category: category,
-      price: price,
-      quantity: quantity,
-      unit: unit,
+      name, category, price, quantity, unit,
       img: selectedProductImage,
       createdAt: firebase.firestore.FieldValue.serverTimestamp()
     });
     document.getElementById("productMsg").textContent = "Product added successfully.";
-    document.getElementById("productName").value = "";
-    document.getElementById("productCategory").value = "";
-    document.getElementById("productPrice").value = "";
-    document.getElementById("productQuantity").value = "";
-    document.getElementById("productUnit").value = "";
-    document.getElementById("productImageFile").value = "";
+    ["productName","productCategory","productPrice","productQuantity","productUnit","productImageFile"]
+      .forEach(id => document.getElementById(id).value = "");
     document.getElementById("imagePreview").classList.add("hidden");
     selectedProductImage = "";
   } catch (e) {
@@ -194,82 +161,64 @@ async function addProduct() {
 }
 
 async function deleteProduct(id) {
-  if (!confirm("Delete this product?")) return;
-  await db.collection("products").doc(id).delete();
+  if (confirm("Delete this product?")) await db.collection("products").doc(id).delete();
 }
 
 function loadAdminProducts() {
   db.collection("products").onSnapshot(snap => {
-    adminProducts = snap.docs.map(d => ({id: d.id, ...d.data()}));
+    adminProducts = snap.docs.map(d => ({id:d.id, ...d.data()}));
     displayAdminProducts();
   });
 }
 
 function displayAdminProducts() {
   const list = document.getElementById("adminProducts");
-  list.innerHTML = "";
-  if (adminProducts.length === 0) {
-    list.innerHTML = "<li>No products available.</li>";
-    return;
-  }
-  adminProducts.forEach(product => {
-    list.innerHTML += `
-    <li>
-      <img src="${product.img}" style="width:100px;height:100px;object-fit:cover;border-radius:10px;"><br>
-      <b>${product.name}</b> ${product.quantity || ""} ${product.unit || ""}<br>
-      Category: ${product.category}<br>
-      Price: ₹${product.price}<br>
-      <button onclick="deleteProduct('${product.id}')">Delete</button>
-    </li>`;
+  list.innerHTML = adminProducts.length ? "" : "<li>No products available.</li>";
+  adminProducts.forEach(p => {
+    list.innerHTML += `<li>
+      <img src="${p.img}" style="width:100px;height:100px;object-fit:cover;border-radius:10px;"><br>
+      <b>${p.name}</b> ${p.quantity||""} ${p.unit||""}<br>
+      Category: ${p.category}<br>Price: ₹${p.price}<br>
+      <button onclick="deleteProduct('${p.id}')">Delete</button></li>`;
   });
 }
 
 async function updateOrderStatus(id, status) {
-  await db.collection("orders").doc(id).update({status: status});
+  await db.collection("orders").doc(id).update({status});
 }
 
 function loadAdminOrders() {
-  db.collection("orders").orderBy("createdAt", "desc").onSnapshot(snap => {
-    adminOrders = snap.docs.map(d => ({id: d.id, ...d.data()}));
+  db.collection("orders").orderBy("createdAt","desc").onSnapshot(snap => {
+    adminOrders = snap.docs.map(d => ({id:d.id, ...d.data()}));
     displayAdminOrders();
   });
 }
 
 function displayAdminOrders() {
   const list = document.getElementById("adminOrders");
-  list.innerHTML = "";
-  if (adminOrders.length === 0) {
-    list.innerHTML = "<li>No customer orders yet.</li>";
-    return;
-  }
+  list.innerHTML = adminOrders.length ? "" : "<li>No customer orders yet.</li>";
   adminOrders.forEach((order, index) => {
-    const items = (order.items || []).map(item => `${item.name} - ₹${item.price}`).join("<br>");
-    list.innerHTML += `
-    <li>
-      <b>Order ${index + 1}</b><br>
-      Customer: ${order.customerName || ""}<br>
-      Phone: ${order.customerPhone || ""}<br>
-      Address: ${order.customerAddress || ""}<br>
-      Location: <a href="${order.customerLocation || "#"}" target="_blank">View on Map</a><br><br>
+    const items = (order.items||[]).map(i => `${i.name} - ₹${i.price}`).join("<br>");
+    list.innerHTML += `<li>
+      <b>Order ${index+1}</b><br>
+      Customer: ${order.customerName||""}<br>
+      Phone: ${order.customerPhone||""}<br>
+      Address: ${order.customerAddress||""}<br>
+      Location: <a href="${order.customerLocation||"#"}" target="_blank">View on Map</a><br><br>
       ${items}<br><br>
-      Subtotal: ₹${order.subtotal || 0}<br>
-      Delivery Charge: ₹${order.deliveryCharge || 0}<br>
-      Total: ₹${order.total || 0}<br>
-      Payment: ${order.payment || ""}<br>
-      Estimated Delivery Time: ${order.estimatedDeliveryMins || 20} mins<br>
-      Status: <b>${order.status || "Pending"}</b><br>
-      Date: ${order.date || ""}<br><br>
-      <button onclick="updateOrderStatus('${order.id}', 'Accepted')">Accepted</button>
-      <button onclick="updateOrderStatus('${order.id}', 'Delivered')">Delivered</button>
-      <button onclick="updateOrderStatus('${order.id}', 'Cancelled')">Cancelled</button>
+      Subtotal: ₹${order.subtotal||0}<br>
+      Delivery Charge: ₹${order.deliveryCharge||0}<br>
+      Total: ₹${order.total||0}<br>
+      Payment: ${order.payment||""}<br>
+      Estimated Delivery Time: ${order.estimatedDeliveryMins||20} mins<br>
+      Status: <b>${order.status||"Pending"}</b><br>
+      Date: ${order.date||""}<br><br>
+      <button onclick="updateOrderStatus('${order.id}','Accepted')">Accepted</button>
+      <button onclick="updateOrderStatus('${order.id}','Delivered')">Delivered</button>
+      <button onclick="updateOrderStatus('${order.id}','Cancelled')">Cancelled</button>
     </li>`;
   });
 }
-
-if (sessionStorage.getItem("adminLogin") === "true") {
-  showAdminPanel();
-}
 </script>
-
 </body>
 </html>
