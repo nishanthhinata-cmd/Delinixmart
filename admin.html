@@ -79,6 +79,7 @@ const auth = firebase.auth();
 
 let adminProducts = [], adminOrders = [], selectedProductImage = "";
 let productsLoaded = false, ordersLoaded = false;
+let firstOrderLoad = true, lastOrderCount = 0;
 
 async function adminLogin() {
   const email = document.getElementById("adminEmail").value.trim();
@@ -187,10 +188,30 @@ async function updateOrderStatus(id, status) {
   await db.collection("orders").doc(id).update({status});
 }
 
+function playOrderSound() {
+  const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  [0, 0.25, 0.5].forEach(delay => {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.frequency.value = 880;
+    gain.gain.value = 0.3;
+    osc.start(audioCtx.currentTime + delay);
+    osc.stop(audioCtx.currentTime + delay + 0.2);
+  });
+}
+
 function loadAdminOrders() {
   db.collection("orders").orderBy("createdAt","desc").onSnapshot(snap => {
     adminOrders = snap.docs.map(d => ({id:d.id, ...d.data()}));
     displayAdminOrders();
+    if (!firstOrderLoad && adminOrders.length > lastOrderCount) {
+      playOrderSound();
+      alert("🔔 New Order Received!");
+    }
+    firstOrderLoad = false;
+    lastOrderCount = adminOrders.length;
   });
 }
 
