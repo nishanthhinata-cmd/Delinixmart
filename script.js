@@ -10,8 +10,7 @@ const firebaseConfig = {
 firebase.initializeApp(firebaseConfig);
 const db = firebase.firestore();
 
-firebase.initializeApp(firebaseConfig);
-const db = firebase.firestore();
+
 
 let categories = ["Rice & Grains","Vegetables","Fruits","Dairy & Eggs","Snacks","Drinks","Cooking Essentials"];
 let products = [];
